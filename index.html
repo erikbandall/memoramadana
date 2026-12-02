@@ -110,6 +110,9 @@ input[type=text],select{font-size:16px;min-height:44px;padding:8px 12px;border-r
 .lhead{display:flex;gap:14px;align-items:center}.lhead img{height:56px;max-width:160px;object-fit:contain;background:#fff;border-radius:8px;padding:6px 10px}
 #fLogin{display:flex;flex-direction:column;gap:14px}
 input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg)}
+.tz{align-self:center;font-size:13px;font-weight:700;padding:6px 10px;border-radius:99px;border:2px solid var(--line);white-space:nowrap}
+.tz.on{border-color:var(--ok);color:var(--ok)}.tz.err{border-color:var(--bad);color:var(--bad)}
+.tzbox{border:2px solid var(--line);border-radius:10px;padding:10px 14px}.tzbox summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:6px}
 </style>
 </head>
 <body>
@@ -117,6 +120,7 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
 <header class="top">
  <div class="brand"><img id="logoImg" alt="Logo" hidden><div><h1>Memorama de Calidad</h1><div class="sub" id="subTxt">Feria de Calidad · Ingeniería de Manufactura</div></div></div>
  <div class="tools">
+  <span class="tz off" id="tzChip">Sin BD</span>
   <button class="btn" id="bOut">Cerrar sesión</button>
   <button class="btn pri" id="bNew">Nuevo juego</button>
   <button class="btn" id="bEdit">Fotos y pares</button>
@@ -142,6 +146,10 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
   <label>Tipo de pareja<select id="selMode"><option value="name">Dibujo o foto ↔ nombre</option><option value="same">Dos cartas iguales</option></select></label>
  </div>
  <div><label style="margin-bottom:6px">Temas que entran al juego</label><div class="cats" id="catBox"></div></div>
+ <details class="tzbox"><summary>Base de datos Turso <span id="tzSum" class="note"></span></summary>
+ <div class="grid2" style="margin-top:12px"><label>URL de la base<input type="text" id="tzUrl" placeholder="libsql://mi-base-mi-org.turso.io" autocomplete="off" spellcheck="false"></label><label>Token<input type="password" id="tzTok" placeholder="Token de la base" autocomplete="off"></label></div>
+ <div class="acts" style="justify-content:flex-start;margin-top:12px"><button type="button" class="btn pri" id="bTz">Conectar y probar</button><button type="button" class="btn" id="bTzOff">Desconectar</button></div>
+ <div class="note" id="tzMsg" style="margin-top:8px"></div></details>
  <div class="grid2"><label>Cambiar contraseña de administrador<input type="password" id="newPass" maxlength="40" autocomplete="new-password"></label><span style="align-self:end"><button type="button" class="btn" id="bPass" style="width:100%">Guardar contraseña</button></span></div>
  <div class="note" id="passMsg"></div>
  <label class="check"><input type="checkbox" id="chkPeek" checked> Mostrar todas las cartas 3 segundos al inicio</label>
@@ -251,7 +259,7 @@ const DEF=[
 ].map(([cat,svg,name,desc])=>({id:svg,cat,svg,name,desc,img:'',on:true,custom:false}));
 
 let ITEMS=store.get('mm_items',null)||JSON.parse(JSON.stringify(DEF));
-const saveItems=()=>{const ok=store.set('mm_items',ITEMS);if(!ok)$('#editMsg').innerHTML='<span class="warn">No hay espacio para guardar más fotos en este navegador. Usa fotos más ligeras o borra algunas.</span>';return ok};
+const saveItems=()=>{const ok=store.set('mm_items',ITEMS);scheduleSync();if(!ok&&DB.st==='on'){$('#editMsg').textContent='Guardado en Turso.';return true}if(!ok)$('#editMsg').innerHTML='<span class="warn">No hay espacio para guardar más fotos en este navegador. Usa fotos más ligeras o borra algunas.</span>';return ok};
 const pic=it=>it.img?`<img alt="" src="${esc(it.img)}">`:(ICON[it.svg]||BACK);
 
 /* audio */
@@ -270,9 +278,9 @@ function applyBrand(){const li=$('#logoImg');li.hidden=!LOGO;if(LOGO)li.src=LOGO
 const backMark=()=>LOGO?`<img alt="" src="${esc(LOGO)}">`:BACK;
 function loadImg(file,max){return new Promise((res,rej)=>{const rd=new FileReader();rd.onerror=rej;rd.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.82))};im.src=rd.result};rd.readAsDataURL(file)})}
 $('#bLogo').onclick=()=>$('#fLogo').click();
-$('#fLogo').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{LOGO=await loadImg(f,500);store.set('mm_logo',LOGO);applyBrand()}catch(err){}});
-$('#bNoLogo').onclick=()=>{LOGO='';store.set('mm_logo','');applyBrand()};
-$('#evName').addEventListener('input',e=>{EV=e.target.value.trim()||'Feria de Calidad';store.set('mm_ev',EV);$('#subTxt').textContent=EV});
+$('#fLogo').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{LOGO=await loadImg(f,500);store.set('mm_logo',LOGO);cloudSet('logo',LOGO);applyBrand()}catch(err){}});
+$('#bNoLogo').onclick=()=>{LOGO='';store.set('mm_logo','');cloudSet('logo','');applyBrand()};
+$('#evName').addEventListener('input',e=>{EV=e.target.value.trim()||'Feria de Calidad';store.set('mm_ev',EV);cloudSetEv();$('#subTxt').textContent=EV});
 
 /* configuración */
 function renderSetup(){
@@ -294,13 +302,13 @@ $('#bStart').onclick=()=>{
  cfg.cats=[...document.querySelectorAll('#catBox input:checked')].map(i=>i.dataset.c);
  const pool=ITEMS.filter(i=>i.on&&cfg.cats.includes(i.cat));
  if(pool.length<3){$('#setMsg').textContent='Elige temas con al menos 3 pares activos.';$('#setMsg').className='warn';return}
- store.set('mm_cfg',cfg);
+ store.set('mm_cfg',cfg);cloudSet('cfg',JSON.stringify(cfg));
  G.solo=cfg.solo;G.mode=cfg.mode;
  G.players=cfg.solo?[{name:$('#soloName').value.trim()||'Visitante',score:0}]:Array.from({length:cfg.nT},(_,i)=>({name:cfg.names[i]||DEFN[i],score:0}));
  const chosen=shuffle(pool).slice(0,Math.min(cfg.pairs,pool.length));G.pairs=chosen.length;
  G.deck=shuffle(chosen.flatMap(it=>[{it,face:'pic'},{it,face:G.mode==='name'?'txt':'pic'}]));
  G.open=[];G.lock=false;G.matched=0;G.moves=0;G.turn=0;G.el=0;G.t0=0;G.live=false;clearInterval(G.timer);
- close('#ovSetup');renderBoard();renderBar();
+ close('#ovSetup');renderBoard();renderBar();recStart(G.solo?'solo':'equipos',G.players.map(p=>p.name).join(', '));
  if(cfg.peek){G.lock=true;setTimeout(()=>{cards().forEach(c=>c.classList.add('up'));sfx.flip()},350);setTimeout(()=>{cards().forEach(c=>c.classList.remove('up'));G.lock=false;G.live=true},3350)}else G.live=true};
 
 /* tablero */
@@ -345,14 +353,15 @@ function win(){
   const key='mm_rank_'+G.pairs,rk=store.get(key,[]);const me={name:p.name,t:Math.round(t),m,ts:Date.now()};rk.push(me);rk.sort((a,b)=>a.t-b.t||a.m-b.m);store.set(key,rk.slice(0,50));const pos=rk.indexOf(me)+1;
   const msg=st===3?'¡Memoria de cero defectos!':st===2?'Proceso bajo control.':'Hay oportunidad de mejora: ¡otra ronda!';
   h=`<h2>${esc(p.name)}</h2><div class="stars" aria-label="${st} de 3 estrellas">${'★'.repeat(st)}<span style="opacity:.25">${'★'.repeat(3-st)}</span></div><div class="big">${fmt(t)}</div><p style="margin:0;font-size:19px"><b>${m} intentos</b> para ${G.pairs} pares · ${msg}</p>
-  <h3 style="font-size:22px">Ranking del día · ${G.pairs} pares <span class="note">(lugar #${pos})</span></h3><div class="res">${rk.slice(0,5).map((r,i)=>`<div class="pod${r===me?' first':''}"><span class="n">${i+1}</span><span>${esc(r.name)} <span class="note" style="color:inherit;opacity:.75">· ${r.m} intentos</span></span><span class="pt">${fmt(r.t)}</span></div>`).join('')}</div>`}
+  <h3 style="font-size:22px">Ranking del día · ${G.pairs} pares <span class="note">(lugar #${pos})</span></h3><div class="res" id="endRank">${rk.slice(0,5).map((r,i)=>`<div class="pod${r===me?' first':''}"><span class="n">${i+1}</span><span>${esc(r.name)} <span class="note" style="color:inherit;opacity:.75">· ${r.m} intentos</span></span><span class="pt">${fmt(r.t)}</span></div>`).join('')}</div>`}
  else{const s=G.players.slice().sort((a,b)=>b.score-a.score),tie=s.length>1&&s[0].score===s[1].score;
   h=`<h2>${tie?'¡Empate!':'¡'+esc(s[0].name)+' gana!'}</h2><div class="res">${s.map((p,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(p.name)}</span><span class="pt">${p.score} pares</span></div>`).join('')}</div>`}
  h+=`<div class="acts">${G.solo?'<button class="btn" id="bClr">Borrar ranking</button>':''}<button class="btn pri" id="bAgain">${G.solo?'Siguiente jugador':'Jugar otra vez'}</button></div>`;
- $('#endBody').innerHTML=h;open('#ovEnd')}
+ $('#endBody').innerHTML=h;open('#ovEnd');
+ {const w=G.players.slice().sort((a,b)=>b.score-a.score)[0];recEnd(G.solo?{jugador:w.name,puntaje:G.pairs,aciertos:G.pairs,total:G.pairs,intentos:G.moves,dur:Math.round(G.el)}:{jugador:w.name,equipos:G.players.map(p=>({nombre:p.name,pares:p.score})),puntaje:w.score,total:G.pairs,intentos:G.moves}).then(()=>{if(G.solo)endRankRemote(G.pairs)})}}
 $('#endBody').addEventListener('click',e=>{
  if(e.target.id==='bAgain'){close('#ovEnd');openSetup()}
- if(e.target.id==='bClr'){const b=e.target;if(b.dataset.s){store.set('mm_rank_'+G.pairs,[]);b.textContent='Ranking borrado';b.disabled=true}else{b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez'}}});
+ if(e.target.id==='bClr'){const b=e.target;if(b.dataset.s){store.set('mm_rank_'+G.pairs,[]);dbw(["UPDATE partidas SET oculto=1 WHERE app='memorama' AND modo='solo' AND total=? AND fecha=?",[G.pairs,hoy()]]);b.textContent='Ranking borrado';b.disabled=true}else{b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez'}}});
 
 /* fotos y pares */
 let filt='all',oneId=null;
@@ -407,13 +416,80 @@ const isIn=()=>{try{return sessionStorage.getItem(KP+'_admin')==='1'}catch(e){re
 function showLogin(){try{sessionStorage.removeItem(KP+'_admin')}catch(e){}document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
  const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
 $('#fLogin').addEventListener('submit',e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
- if($('#lgUser').value.trim().toLowerCase()==='admin'&&hp($('#lgPass').value)===store.get(KP+'_pass',PDEF)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');openSetup();passHint()}
+ if($('#lgUser').value.trim().toLowerCase()==='admin'&&hp($('#lgPass').value)===store.get(KP+'_pass',PDEF)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');cloudLog('login');openSetup();passHint()}
  else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='Usuario o contraseña incorrectos.';$('#lgPass').select()}});
 function passHint(){$('#passMsg').textContent=store.get(KP+'_pass',PDEF)===PDEF?'Estás usando la contraseña de fábrica (1234). Cámbiala antes de la feria.':''}
 $('#bPass').onclick=()=>{const v=$('#newPass').value;if(v.length<4){$('#passMsg').textContent='La contraseña debe tener al menos 4 caracteres.';return}store.set(KP+'_pass',hp(v));$('#newPass').value='';$('#passMsg').textContent='Contraseña actualizada.'};
-$('#bOut').onclick=()=>{clearInterval(G.timer);G.live=false;G.deck=[];$('#board').innerHTML='';renderBar();showLogin()};
+$('#bOut').onclick=()=>{cloudLog('logout');clearInterval(G.timer);G.live=false;G.deck=[];$('#board').innerHTML='';renderBar();showLogin()};
 
+const APP='memorama';
+/* turso */
+const DB={url:store.get('tz_url',''),tok:store.get('tz_tok',''),q:store.get(KP+'_tzq',[]),st:'off',err:''};
+const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2)}};
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ahora=()=>new Date().toISOString();
+const tzUrl=()=>{let u=DB.url.trim().replace(/^(libsql|turso|wss?|http):\/\//,'https://');if(!/^https:\/\//.test(u))u='https://'+u;return u.replace(/\/+$/,'')+'/v2/pipeline'};
+const targ=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):{type:'text',value:String(v)};
+async function tz(stmts){
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);let r;
+ try{r=await fetch(tzUrl(),{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+DB.tok,'Content-Type':'application/json'},body:JSON.stringify({requests:[...stmts.map(s=>({type:'execute',stmt:{sql:s[0],args:(s[1]||[]).map(targ)}})),{type:'close'}]})})}
+ catch(e){throw new Error(/claude\.ai|claudeusercontent/.test(location.href)?'Esta vista no permite conexiones externas: abre la página desde GitHub Pages.':'Sin conexión con Turso (revisa la URL y el internet).')}
+ finally{clearTimeout(to)}
+ if(!r.ok){const e=new Error(r.status===401||r.status===403?'Token inválido o sin permiso (HTTP '+r.status+').':r.status===404?'No se encontró la base (revisa la URL).':'Turso respondió HTTP '+r.status+'.');throw e}
+ const j=await r.json();
+ return stmts.map((_,i)=>{const x=j.results[i];if(!x||x.type==='error'){const e=new Error((x&&x.error&&x.error.message)||'Error SQL');e.sql=true;throw e}const R=x.response.result;return R.rows.map(row=>Object.fromEntries(R.cols.map((c,k)=>[c.name,row[k].type==='null'?null:row[k].value])))})}
+const SCHEMA=[
+["CREATE TABLE IF NOT EXISTS ajustes(app TEXT NOT NULL,clave TEXT NOT NULL,valor TEXT,actualizado TEXT,PRIMARY KEY(app,clave))"],
+["CREATE TABLE IF NOT EXISTS partidas(id TEXT PRIMARY KEY,app TEXT NOT NULL,modo TEXT,jugador TEXT,equipos TEXT,puntaje INTEGER,aciertos INTEGER,total INTEGER,intentos INTEGER,duracion_s INTEGER,fecha TEXT,inicio TEXT,fin TEXT,oculto INTEGER DEFAULT 0)"],
+["CREATE TABLE IF NOT EXISTS respuestas(id INTEGER PRIMARY KEY AUTOINCREMENT,partida TEXT,app TEXT,equipo TEXT,tema TEXT,pregunta TEXT,respuesta TEXT,correcta INTEGER,puntos INTEGER,segundos REAL,creado TEXT)"],
+["CREATE TABLE IF NOT EXISTS memorama_pares(id TEXT PRIMARY KEY,cat TEXT,nombre TEXT,descr TEXT,svg TEXT,img TEXT,activo INTEGER,propio INTEGER,orden INTEGER,actualizado TEXT)"],
+["CREATE TABLE IF NOT EXISTS accesos(id INTEGER PRIMARY KEY AUTOINCREMENT,app TEXT,evento TEXT,creado TEXT)"],
+["CREATE INDEX IF NOT EXISTS ix_partidas ON partidas(app,modo,fecha)"]];
+function tzState(s,msg){if(s)DB.st=s;if(msg!=null)DB.err=msg;const n=DB.q.length,c=$('#tzChip');
+ const t=DB.st==='on'?(n?`BD: enviando ${n}`:'BD conectada'):DB.st==='err'?`BD sin conexión${n?' · '+n+' pendientes':''}`:'Sin BD';
+ c.textContent=t;c.className='tz '+DB.st;c.title=DB.err||'';
+ const m=$('#tzMsg');if(m)m.textContent=DB.st==='on'?`Conectado. Todo se guarda en Turso.${n?' Pendientes de enviar: '+n+'.':''}`:DB.st==='err'?DB.err+(n?` Hay ${n} registros guardados aquí que se enviarán al reconectar.`:''):'Sin conexión configurada: los datos se guardan solo en este navegador.';
+ $('#tzSum').textContent='· '+t}
+function saveQ(){store.set(KP+'_tzq',DB.q)}
+function dbw(...stmts){if(!DB.url||!DB.tok)return Promise.resolve();DB.q.push(...stmts);saveQ();tzState();return flush()}
+let fl=null;
+function flush(){if(fl)return fl;if(!DB.q.length||!DB.url||!DB.tok)return Promise.resolve();
+ fl=(async()=>{try{while(DB.q.length){const n=Math.min(DB.q.length,20),b=DB.q.slice(0,n);try{await tz(b)}catch(e){if(!e.sql)throw e;console.warn('Turso:',e.message)}DB.q.splice(0,n);saveQ()}tzState('on','')}catch(e){tzState('err',e.message)}finally{fl=null;tzState()}})();return fl}
+setInterval(flush,20000);addEventListener('online',flush);
+async function tzConnect(){if(!DB.url||!DB.tok){tzState('off','');return false}try{await tz(SCHEMA);tzState('on','');await pull();await flush();return true}catch(e){tzState('err',e.message);return false}}
+function cloudSet(k,v){return dbw(["INSERT INTO ajustes(app,clave,valor,actualizado) VALUES(?,?,?,?) ON CONFLICT(app,clave) DO UPDATE SET valor=excluded.valor,actualizado=excluded.actualizado",[APP,k,v,ahora()]])}
+function cloudLog(ev){return dbw(["INSERT INTO accesos(app,evento,creado) VALUES(?,?,?)",[APP,ev,ahora()]])}
+let REC=null;
+function recStart(modo,jugador){REC={id:uid(),modo,jugador,inicio:ahora(),t0:Date.now()}}
+function recAns(equipo,tema,preg,resp,ok,pts,seg){if(!REC)return;dbw(["INSERT INTO respuestas(partida,app,equipo,tema,pregunta,respuesta,correcta,puntos,segundos,creado) VALUES(?,?,?,?,?,?,?,?,?,?)",[REC.id,APP,equipo,tema,preg,resp,ok?1:0,pts,Math.round(seg*10)/10,ahora()]])}
+function recEnd(o){if(!REC)return Promise.resolve();const R=REC;REC=null;
+ return dbw(["INSERT OR REPLACE INTO partidas(id,app,modo,jugador,equipos,puntaje,aciertos,total,intentos,duracion_s,fecha,inicio,fin) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[R.id,APP,R.modo,o.jugador??R.jugador,o.equipos?JSON.stringify(o.equipos):null,o.puntaje??null,o.aciertos??null,o.total??null,o.intentos??null,o.dur??Math.round((Date.now()-R.t0)/1000),hoy(),R.inicio,ahora()]])}
+async function tzQuery(sql,args){if(DB.st!=='on')return null;try{const[rows]=await tz([[sql,args]]);return rows}catch(e){return null}}
+$('#tzUrl').value=DB.url;$('#tzTok').value=DB.tok;
+$('#bTz').onclick=async()=>{DB.url=$('#tzUrl').value.trim();DB.tok=$('#tzTok').value.trim();store.set('tz_url',DB.url);store.set('tz_tok',DB.tok);
+ if(!DB.url||!DB.tok){$('#tzMsg').textContent='Escribe la URL y el token.';return}$('#tzMsg').textContent='Conectando…';$('#bTz').disabled=true;await tzConnect();$('#bTz').disabled=false};
+$('#bTzOff').onclick=()=>{DB.url='';DB.tok='';store.set('tz_url','');store.set('tz_tok','');$('#tzUrl').value='';$('#tzTok').value='';tzState('off','')};
+
+let evT=null;function cloudSetEv(){clearTimeout(evT);evT=setTimeout(()=>cloudSet('evento',EV),1000)}
+let SYNCED=null,syT=null;
+const skey=(it,i)=>JSON.stringify(it)+'#'+i;
+function scheduleSync(){clearTimeout(syT);syT=setTimeout(syncItems,1200)}
+function syncItems(){if(!SYNCED||!DB.url)return;const st=[],seen=new Set();
+ ITEMS.forEach((it,i)=>{seen.add(it.id);const k=skey(it,i);if(SYNCED.get(it.id)!==k){st.push(["INSERT OR REPLACE INTO memorama_pares(id,cat,nombre,descr,svg,img,activo,propio,orden,actualizado) VALUES(?,?,?,?,?,?,?,?,?,?)",[it.id,it.cat,it.name,it.desc,it.svg||'',it.img||'',it.on?1:0,it.custom?1:0,i,ahora()]]);SYNCED.set(it.id,k)}});
+ for(const id of [...SYNCED.keys()])if(!seen.has(id)){st.push(["DELETE FROM memorama_pares WHERE id=?",[id]]);SYNCED.delete(id)}
+ if(st.length)dbw(...st)}
+async function endRankRemote(n){const r=await tzQuery("SELECT jugador,duracion_s,intentos FROM partidas WHERE app='memorama' AND modo='solo' AND total=? AND fecha=? AND IFNULL(oculto,0)=0 ORDER BY duracion_s,intentos LIMIT 5",[n,hoy()]);const el=$('#endRank');
+ if(r&&el)el.innerHTML=r.map((x,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(x.jugador)} <span class="note" style="color:inherit;opacity:.75">· ${esc(x.intentos)} intentos</span></span><span class="pt">${fmt(+x.duracion_s)}</span></div>`).join('')}
+async function pull(){const[aj,pr]=await tz([["SELECT clave,valor FROM ajustes WHERE app=?",[APP]],["SELECT * FROM memorama_pares ORDER BY orden"]]);
+ const m=Object.fromEntries(aj.map(r=>[r.clave,r.valor]));
+ if(m.evento){EV=m.evento;store.set('mm_ev',EV)}else cloudSet('evento',EV);
+ if('logo' in m){LOGO=m.logo||'';store.set('mm_logo',LOGO)}else if(LOGO)cloudSet('logo',LOGO);
+ if(m.cfg){try{Object.assign(cfg,JSON.parse(m.cfg));store.set('mm_cfg',cfg)}catch(e){}}else cloudSet('cfg',JSON.stringify(cfg));
+ if(pr.length){ITEMS=pr.map(r=>({id:r.id,cat:r.cat,svg:r.svg||'',name:r.nombre||'',desc:r.descr||'',img:r.img||'',on:String(r.activo)==='1',custom:String(r.propio)==='1'}));store.set('mm_items',ITEMS);SYNCED=new Map(ITEMS.map((it,i)=>[it.id,skey(it,i)]))}
+ else{SYNCED=new Map();syncItems()}
+ applyBrand();if(!$('#ovLogin').classList.contains('open'))$('#subTxt').textContent=EV;if($('#ovSetup').classList.contains('open'))renderSetup();if($('#ovEdit').classList.contains('open'))renderEdit()}
 /* inicio */
+tzState();tzConnect();
 setMute();applyBrand();renderBar();if(isIn()){openSetup();passHint()}else showLogin();
 }
 </script>

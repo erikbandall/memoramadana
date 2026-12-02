@@ -43,6 +43,43 @@ Al abrir la página se pide usuario y contraseña de administrador. Una vez dent
 
 > Es un control de acceso sencillo para la feria, no una medida de seguridad: el código es visible en el repositorio y la contraseña se guarda solo en el navegador.
 
+## Base de datos (Turso)
+
+La página puede guardar todo en una base de datos [Turso](https://turso.tech). Así no se pierde nada al cambiar de computadora o borrar el navegador.
+
+**1. Crear la base y el token** (con el [CLI de Turso](https://docs.turso.tech/cli/introduction)):
+
+```bash
+turso db create feria-calidad
+turso db show feria-calidad --url      # libsql://feria-calidad-TU-ORG.turso.io
+turso db tokens create feria-calidad   # token de lectura y escritura
+```
+
+También se puede hacer desde el panel web de Turso.
+
+**2. Conectar:** inicia sesión y en *Nuevo juego → Base de datos Turso* pega la URL y el token. Luego toca **Conectar y probar**. Las tablas se crean solas. La ruleta y el memorama pueden usar la misma base.
+
+**Qué se guarda**
+
+- `ajustes`: configuración, nombre del evento y logo.
+- `memorama_pares`: todos los pares con sus nombres, descripciones y fotos.
+- `partidas`: cada partida terminada (modo, jugador o equipo ganador, puntaje, aciertos, intentos, duración y fecha). El ranking del día se calcula de aquí. "Borrar ranking" solo oculta las partidas, no las elimina.
+- `accesos`: cada inicio y cierre de sesión.
+
+Si se cae el internet, los registros se guardan en el navegador y se envían solos al reconectar. El indicador del encabezado muestra el estado.
+
+**Consultas útiles** (en `turso db shell feria-calidad`):
+
+```sql
+-- Partidas del día
+SELECT app, modo, jugador, puntaje, aciertos, total, intentos, duracion_s, fin
+FROM partidas WHERE fecha = date('now','localtime') ORDER BY fin;
+```
+
+> **Seguridad:** el token se guarda en el navegador de la computadora donde lo capturaste, no en este repositorio. Nunca lo escribas en el código, porque el repositorio es público. Con el token, cualquiera puede leer y modificar la base: úsala solo para la feria y revoca el token al terminar (`turso db tokens invalidate feria-calidad`).
+>
+> La conexión funciona desde GitHub Pages o abriendo el archivo en la computadora.
+
 ## Notas
 
 - Las fotos, el logo y el ranking se guardan solo en el navegador donde se cargaron. Prepara el juego en la misma computadora que se usará en la feria.
