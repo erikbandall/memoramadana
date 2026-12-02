@@ -207,6 +207,8 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let REPO_LOGO='';const LG=()=>LOGO||REPO_LOGO;
+{const im=new Image();im.onload=()=>{REPO_LOGO='logo.png';applyBrand();const l=$('#logoLogin');if(l&&!LOGO){l.hidden=false;l.src=REPO_LOGO}};im.src='logo.png'}
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -285,8 +287,8 @@ let cfg=store.get('mm_cfg',{solo:true,nT:2,names:DEFN.slice(),pairs:8,mode:'name
 
 /* marca */
 let LOGO=store.get('mm_logo',''),EV=store.get('mm_ev','Feria de Calidad · Ingeniería de Manufactura');
-function applyBrand(){const li=$('#logoImg');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#subTxt').textContent=EV;$('#evName').value=EV;document.querySelectorAll('.back .mk').forEach(m=>m.innerHTML=backMark())}
-const backMark=()=>LOGO?`<img alt="" src="${esc(LOGO)}">`:BACK;
+function applyBrand(){const li=$('#logoImg');li.hidden=!LG();if(LG())li.src=LG();$('#subTxt').textContent=EV;$('#evName').value=EV;document.querySelectorAll('.back .mk').forEach(m=>m.innerHTML=backMark())}
+const backMark=()=>LG()?`<img alt="" src="${esc(LG())}">`:BACK;
 function loadImg(file,max){return new Promise((res,rej)=>{const rd=new FileReader();rd.onerror=rej;rd.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.82))};im.src=rd.result};rd.readAsDataURL(file)})}
 $('#bLogo').onclick=()=>$('#fLogo').click();
 $('#fLogo').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{LOGO=await loadImg(f,500);store.set('mm_logo',LOGO);cloudSet('logo',LOGO);applyBrand()}catch(err){}});
@@ -425,7 +427,7 @@ const KP='mm',hp=x=>{let h=2166136261;for(const ch of 'feria-calidad|'+x){h^=ch.
 let fails=0,lockUntil=0;
 const isIn=()=>{try{return sessionStorage.getItem(KP+'_admin')==='1'}catch(e){return false}};
 function showLogin(){try{sessionStorage.removeItem(KP+'_admin')}catch(e){}document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
- const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
+ const li=$('#logoLogin');li.hidden=!LG();if(LG())li.src=LG();$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
 $('#fLogin').addEventListener('submit',async e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
  if(await checkLogin($('#lgUser').value,$('#lgPass').value)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');cloudLog('login');openSetup();passHint()}
  else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='Usuario o contraseña incorrectos.';$('#lgPass').select()}});

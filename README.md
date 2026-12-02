@@ -88,6 +88,10 @@ FROM partidas WHERE fecha = date('now','localtime') ORDER BY fin;
 >
 > La conexión funciona desde GitHub Pages o abriendo el archivo en la computadora.
 
+## Logo
+
+Para que el logo aparezca siempre, en cualquier computadora, súbelo al repositorio con el nombre **`logo.png`**, junto a `index.html`. En GitHub se hace con *Add file → Upload files*. La página lo carga sola. Un logo cargado desde la app con *Cargar logo* tiene prioridad, pero solo se ve en ese navegador o en Turso si está conectado.
+
 ## Notas
 
 - Las fotos, el logo y el ranking se guardan solo en el navegador donde se cargaron. Prepara el juego en la misma computadora que se usará en la feria.
