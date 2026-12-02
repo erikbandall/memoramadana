@@ -33,6 +33,15 @@ Desde el botón **Fotos y pares**:
 - En cualquier par de ejemplo, **Poner foto** cambia el dibujo por una foto real.
 - El logo de la empresa se carga en *Nuevo juego → Cargar logo* y aparece en el reverso de las cartas.
 
+## Inicio de sesión
+
+Al abrir la página aparece una pantalla de acceso con dos perfiles:
+
+- **Jugador:** escribe su nombre (y, si quiere, su número de empleado) y entra directo a una partida individual. No ve los botones de configuración ni de edición. Al terminar, la sesión se cierra para el siguiente jugador.
+- **Organizador:** entra con PIN. Puede configurar el juego, editar el contenido y borrar el ranking. **El PIN de fábrica es `1234`**: cámbialo en *Nuevo juego → Nuevo PIN de organizador* en la computadora que se usará en la feria.
+
+> Es un control de acceso sencillo para la feria, no una medida de seguridad: el código es visible en el repositorio y el PIN se guarda solo en el navegador.
+
 ## Notas
 
 - Las fotos, el logo y el ranking se guardan solo en el navegador donde se cargaron. Prepara el juego en la misma computadora que se usará en la feria.

@@ -104,6 +104,14 @@ input[type=text],select{font-size:16px;min-height:44px;padding:8px 12px;border-r
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
 @media(max-width:760px){.it{grid-template-columns:64px minmax(0,1fr)}.it .th{grid-row:span 2}.it>*:nth-child(n+3){grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.in{transition:none}.card.done{animation:none}.toast{transition:none}}
+/* acceso */
+#ovLogin{z-index:50;background:repeating-linear-gradient(-45deg,#0b0d0f 0 40px,#12171b 40px 80px)}
+#ovLogin .cardx{width:min(100%,460px)}
+.lhead{display:flex;gap:14px;align-items:center}.lhead img{height:56px;max-width:160px;object-fit:contain;background:#fff;border-radius:8px;padding:6px 10px}
+.login form{display:flex;flex-direction:column;gap:14px}.login form[hidden]{display:none}
+input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg)}
+.who{align-self:center;font-weight:700;padding:0 6px;white-space:nowrap}
+.role-player .org-only{display:none!important}
 </style>
 </head>
 <body>
@@ -111,8 +119,9 @@ input[type=text],select{font-size:16px;min-height:44px;padding:8px 12px;border-r
 <header class="top">
  <div class="brand"><img id="logoImg" alt="Logo" hidden><div><h1>Memorama de Calidad</h1><div class="sub" id="subTxt">Feria de Calidad · Ingeniería de Manufactura</div></div></div>
  <div class="tools">
-  <button class="btn pri" id="bNew">Nuevo juego</button>
-  <button class="btn" id="bEdit">Fotos y pares</button>
+  <span class="who" id="who" hidden></span><button class="btn" id="bOut" hidden>Cerrar sesión</button>
+  <button class="btn pri org-only" id="bNew">Nuevo juego</button>
+  <button class="btn org-only" id="bEdit">Fotos y pares</button>
   <button class="btn" id="bMute">Sonido: sí</button>
   <button class="btn" id="bFull">Pantalla completa</button>
  </div>
@@ -135,6 +144,8 @@ input[type=text],select{font-size:16px;min-height:44px;padding:8px 12px;border-r
   <label>Tipo de pareja<select id="selMode"><option value="name">Dibujo o foto ↔ nombre</option><option value="same">Dos cartas iguales</option></select></label>
  </div>
  <div><label style="margin-bottom:6px">Temas que entran al juego</label><div class="cats" id="catBox"></div></div>
+ <div class="grid2"><label>Nuevo PIN de organizador<input type="password" id="newPin" maxlength="12" inputmode="numeric" autocomplete="new-password"></label><span style="align-self:end"><button type="button" class="btn" id="bPin" style="width:100%">Guardar PIN</button></span></div>
+ <div class="note" id="pinMsg"></div>
  <label class="check"><input type="checkbox" id="chkPeek" checked> Mostrar todas las cartas 3 segundos al inicio</label>
  <div class="grid2">
   <label>Nombre del evento<input type="text" id="evName" maxlength="60"></label>
@@ -161,6 +172,22 @@ input[type=text],select{font-size:16px;min-height:44px;padding:8px 12px;border-r
 
 <!-- Fin -->
 <div class="ov" id="ovEnd"><div class="cardx"><div class="hz"></div><div class="cb" id="endBody"></div></div></div>
+
+<!-- Acceso -->
+<div class="ov" id="ovLogin"><div class="cardx login"><div class="hz"></div><div class="cb">
+ <div class="lhead"><img id="logoLogin" alt="Logo" hidden><div><h2>Memorama de Calidad</h2><div class="sub" id="evLogin"></div></div></div>
+ <div class="tabs"><button type="button" id="lgP" class="on">Jugador</button><button type="button" id="lgO">Organizador</button></div>
+ <form id="fP" autocomplete="off">
+  <label>Nombre<input type="text" id="lgName" maxlength="28" required placeholder="Ej. Ana López"></label>
+  <label><span>Número de empleado <span class="note">(opcional)</span></span><input type="text" id="lgEmp" maxlength="12" inputmode="numeric"></label>
+  <button class="btn pri" type="submit">Entrar a jugar</button>
+ </form>
+ <form id="fO" hidden>
+  <label>PIN de organizador<input type="password" id="lgPin" maxlength="12" inputmode="numeric" autocomplete="current-password"></label>
+  <button class="btn pri" type="submit">Entrar</button>
+ </form>
+ <div class="warn" id="lgMsg" role="alert"></div>
+</div></div></div>
 
 <canvas id="fx"></canvas>
 
@@ -322,16 +349,16 @@ function renderBar(){
 function win(){
  clearInterval(G.timer);G.live=false;sfx.win();confetti();let h='';
  if(G.solo){const p=G.players[0],t=G.el,m=G.moves,st=m<=G.pairs*1.4?3:m<=G.pairs*2?2:1;
-  const key='mm_rank_'+G.pairs,rk=store.get(key,[]);const me={name:p.name,t:Math.round(t),m,ts:Date.now()};rk.push(me);rk.sort((a,b)=>a.t-b.t||a.m-b.m);store.set(key,rk.slice(0,50));const pos=rk.indexOf(me)+1;
+  const key='mm_rank_'+G.pairs,rk=store.get(key,[]);const me={name:p.name,emp:(SESS&&SESS.emp)||'',t:Math.round(t),m,ts:Date.now()};rk.push(me);rk.sort((a,b)=>a.t-b.t||a.m-b.m);store.set(key,rk.slice(0,50));const pos=rk.indexOf(me)+1;
   const msg=st===3?'¡Memoria de cero defectos!':st===2?'Proceso bajo control.':'Hay oportunidad de mejora: ¡otra ronda!';
   h=`<h2>${esc(p.name)}</h2><div class="stars" aria-label="${st} de 3 estrellas">${'★'.repeat(st)}<span style="opacity:.25">${'★'.repeat(3-st)}</span></div><div class="big">${fmt(t)}</div><p style="margin:0;font-size:19px"><b>${m} intentos</b> para ${G.pairs} pares · ${msg}</p>
   <h3 style="font-size:22px">Ranking del día · ${G.pairs} pares <span class="note">(lugar #${pos})</span></h3><div class="res">${rk.slice(0,5).map((r,i)=>`<div class="pod${r===me?' first':''}"><span class="n">${i+1}</span><span>${esc(r.name)} <span class="note" style="color:inherit;opacity:.75">· ${r.m} intentos</span></span><span class="pt">${fmt(r.t)}</span></div>`).join('')}</div>`}
  else{const s=G.players.slice().sort((a,b)=>b.score-a.score),tie=s.length>1&&s[0].score===s[1].score;
   h=`<h2>${tie?'¡Empate!':'¡'+esc(s[0].name)+' gana!'}</h2><div class="res">${s.map((p,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(p.name)}</span><span class="pt">${p.score} pares</span></div>`).join('')}</div>`}
- h+=`<div class="acts">${G.solo?'<button class="btn" id="bClr">Borrar ranking</button>':''}<button class="btn pri" id="bAgain">${G.solo?'Siguiente jugador':'Jugar otra vez'}</button></div>`;
+ h+=`<div class="acts">${G.solo?'<button class="btn org-only" id="bClr">Borrar ranking</button>':''}<button class="btn pri" id="bAgain">${SESS&&SESS.role==='player'?'Terminar y salir':G.solo?'Siguiente jugador':'Jugar otra vez'}</button></div>`;
  $('#endBody').innerHTML=h;open('#ovEnd')}
 $('#endBody').addEventListener('click',e=>{
- if(e.target.id==='bAgain'){close('#ovEnd');openSetup()}
+ if(e.target.id==='bAgain'){close('#ovEnd');if(SESS&&SESS.role==='player')logout();else openSetup()}
  if(e.target.id==='bClr'){const b=e.target;if(b.dataset.s){store.set('mm_rank_'+G.pairs,[]);b.textContent='Ranking borrado';b.disabled=true}else{b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez'}}});
 
 /* fotos y pares */
@@ -380,8 +407,29 @@ function loop(){const c=fx.getContext('2d');c.clearRect(0,0,fx.width,fx.height);
  for(const p of parts){p.life++;p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;c.save();c.translate(p.x,p.y);c.rotate(p.r);c.fillStyle=p.c;c.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);c.restore()}
  if(parts.length)requestAnimationFrame(loop);else{fxOn=false;c.clearRect(0,0,fx.width,fx.height)}}
 
+/* acceso */
+const KP='mm',hp=x=>{let h=2166136261;for(const ch of 'feria-calidad|'+x){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(16)},PDEF=hp('1234');
+let SESS=null;try{SESS=JSON.parse(sessionStorage.getItem(KP+'_sess')||'null')}catch(e){}
+let fails=0,lockUntil=0;
+function setSess(x){SESS=x;try{x?sessionStorage.setItem(KP+'_sess',JSON.stringify(x)):sessionStorage.removeItem(KP+'_sess')}catch(e){}
+ document.body.classList.toggle('role-player',!!x&&x.role==='player');const w=$('#who');w.hidden=!x;w.textContent=x?(x.role==='org'?'Organizador':x.name):'';$('#bOut').hidden=!x}
+function lgTab(o){$('#lgP').classList.toggle('on',!o);$('#lgO').classList.toggle('on',o);$('#fP').hidden=o;$('#fO').hidden=!o;$('#lgMsg').textContent='';setTimeout(()=>(o?$('#lgPin'):$('#lgName')).focus(),50)}
+function showLogin(){setSess(null);document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
+ const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgName').value='';$('#lgEmp').value='';$('#lgPin').value='';lgTab(false);open('#ovLogin')}
+$('#lgP').onclick=()=>lgTab(false);$('#lgO').onclick=()=>lgTab(true);
+$('#fP').addEventListener('submit',e=>{e.preventDefault();const n=$('#lgName').value.trim();if(!n){$('#lgMsg').textContent='Escribe tu nombre.';return}
+ setSess({role:'player',name:n,emp:$('#lgEmp').value.trim()});close('#ovLogin');startPlayer()});
+$('#fO').addEventListener('submit',e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
+ if(hp($('#lgPin').value)===store.get(KP+'_pin',PDEF)){fails=0;setSess({role:'org',name:'Organizador'});close('#ovLogin');openSetup(false);pinHint()}
+ else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='PIN incorrecto.';$('#lgPin').select()}});
+function pinHint(){$('#pinMsg').textContent=store.get(KP+'_pin',PDEF)===PDEF?'Estás usando el PIN de fábrica (1234). Cámbialo antes de la feria.':''}
+$('#bPin').onclick=()=>{const v=$('#newPin').value.trim();if(v.length<4){$('#pinMsg').textContent='El PIN debe tener al menos 4 caracteres.';return}store.set(KP+'_pin',hp(v));$('#newPin').value='';$('#pinMsg').textContent='PIN actualizado.'};
+function logout(){clearInterval(G.timer);G.live=false;G.deck=[];$('#board').innerHTML='';renderBar();showLogin()}
+$('#bOut').onclick=logout;
+function startPlayer(){cfg.solo=true;renderSetup();$('#soloName').value=SESS.name;$('#bStart').click();if(!G.deck.length)open('#ovSetup')}
+
 /* inicio */
-setMute();applyBrand();renderBar();openSetup();
+setMute();applyBrand();renderBar();if(SESS&&SESS.role==='org'){setSess(SESS);openSetup();pinHint()}else showLogin();
 }
 </script>
 </body>
